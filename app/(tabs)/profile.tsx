@@ -1,24 +1,80 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { getCurrentUser, getUserProfile, signOut } from '../services/supabaseService';
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const [user, setUser] = useState({
-    name: 'Alex Johnson',
-    email: 'alex.johnson@example.com',
-    memberSince: 'January 2023',
-    discoveries: 42,
-    streak: 12,
-  });
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   
-  const handleLogout = () => {
-    console.log('User logged out');
+  useEffect(() => {
+    loadUserData();
+  }, []);
+  
+  const loadUserData = async () => {
+    try {
+      setLoading(true);
+      // Get current user
+      const { data: sessionData, error: sessionError } = await getCurrentUser();
+      
+      if (sessionError) {
+        throw sessionError;
+      }
+      
+      if (!sessionData?.session?.user) {
+        router.replace('/screens/auth');
+        return;
+      }
+      
+      setUser(sessionData.session.user);
+      
+      // Get user profile
+      const { data: profileData, error: profileError } = await getUserProfile(sessionData.session.user.id);
+      
+      if (profileError) {
+        setProfile(null);
+      } else {
+        setProfile(profileData);
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to load user data');
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const handleLogout = async () => {
+    try {
+      const { error } = await signOut();
+      
+      if (error) {
+        throw error;
+      }
+      
+      router.replace('/screens/auth');
+    } catch (error) {
+      Alert.alert('Error', (error as Error).message || 'Failed to sign out');
+    }
   };
 
   const handleEditProfile = () => {
-    console.log('Edit profile pressed');
+    router.push('/screens/profile');
   };
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.loadingText}>Loading profile...</Text>
+      </View>
+    );
+  }
+
+  const displayName = profile?.full_name || user?.email?.split('@')[0] || 'User';
+  const displayEmail = user?.email || 'No email';
+  const memberSince = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Unknown';
 
   return (
     <ScrollView style={styles.container}>
@@ -29,19 +85,19 @@ export default function ProfileScreen() {
         <View style={styles.avatarContainer}>
           <Text style={styles.avatar}>👤</Text>
         </View>
-        <Text style={styles.userName}>{user.name}</Text>
-        <Text style={styles.userEmail}>{user.email}</Text>
-        <Text style={styles.memberSince}>Member since {user.memberSince}</Text>
+        <Text style={styles.userName}>{displayName}</Text>
+        <Text style={styles.userEmail}>{displayEmail}</Text>
+        <Text style={styles.memberSince}>Member since {memberSince}</Text>
       </View>
 
       {/* Stats */}
       <View style={styles.statsContainer}>
         <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{user.discoveries}</Text>
+          <Text style={styles.statNumber}>0</Text>
           <Text style={styles.statLabel}>Discoveries</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{user.streak}</Text>
+          <Text style={styles.statNumber}>0</Text>
           <Text style={styles.statLabel}>Day Streak</Text>
         </View>
       </View>
@@ -73,7 +129,10 @@ export default function ProfileScreen() {
           <Text style={styles.optionText}>History</Text>
         </TouchableOpacity>
         
-        <TouchableOpacity style={styles.optionButton}>
+        <TouchableOpacity 
+          style={styles.optionButton}
+          onPress={() => router.push('/screens/notifications')}
+        >
           <Text style={styles.optionText}>Notifications</Text>
         </TouchableOpacity>
         
@@ -102,6 +161,13 @@ const styles = StyleSheet.create({
     color: '#2E7D32', // Brand green
     marginBottom: 20,
     textTransform: 'uppercase',
+  },
+  loadingText: {
+    flex: 1,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    fontSize: 18,
+    color: '#757575',
   },
   profileCard: {
     backgroundColor: 'white',

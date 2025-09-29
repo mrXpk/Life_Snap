@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useRef } from 'react';
-import { Animated, Dimensions, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, FlatList, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { fetchUnsplashImage } from '../services/unsplashService';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -175,9 +176,11 @@ const specialSections = [
 ];
 
 const quizzes = [
-  { id: 1, question: "Guess the leaf 🍃", type: "image" },
-  { id: 2, question: "Which bird sound is this? 🎶", type: "audio" },
-  { id: 3, question: "True or False: Octopuses have three hearts", type: "boolean" },
+  { id: 1, question: "Guess the leaf 🍃", type: "image", description: "Test your knowledge of plant identification" },
+  { id: 2, question: "Which bird sound is this? 🎶", type: "audio", description: "Listen and identify the bird species" },
+  { id: 3, question: "True or False: Octopuses have three hearts", type: "boolean", description: "Test your marine biology knowledge" },
+  { id: 4, question: "Which of these is a medicinal plant?", type: "multiple", description: "Identify healing plants from around the world" },
+  { id: 5, question: "What's the largest living organism on Earth?", type: "multiple", description: "Discover fascinating facts about nature" },
 ];
 
 const dailyFact = {
@@ -199,6 +202,46 @@ export default function ExploreScreen() {
   const router = useRouter();
   const scrollX = useRef(new Animated.Value(0)).current;
   const featuredScrollX = useRef(new Animated.Value(0)).current;
+  const [sectionImages, setSectionImages] = useState<Record<string, string>>({});
+  
+  // Fetch images for special sections
+  useEffect(() => {
+    const fetchSectionImages = async () => {
+      const imageUrls: Record<string, string> = {};
+      
+      // Fetch images for special sections
+      for (const section of specialSections) {
+        try {
+          // Use the first item in the section as the search term
+          if (section.items && section.items.length > 0) {
+            const searchTerm = section.items[0].split(' (')[0]; // Extract name before parentheses
+            const imageUrl = await fetchUnsplashImage(searchTerm);
+            if (imageUrl) {
+              imageUrls[section.title] = imageUrl;
+            }
+          }
+        } catch (error) {
+          console.error(`Error fetching image for ${section.title}:`, error);
+        }
+      }
+      
+      // Fetch images for featured articles
+      for (const article of featuredArticles) {
+        try {
+          const imageUrl = await fetchUnsplashImage(article.title);
+          if (imageUrl) {
+            imageUrls[article.id] = imageUrl;
+          }
+        } catch (error) {
+          console.error(`Error fetching image for article ${article.id}:`, error);
+        }
+      }
+      
+      setSectionImages(imageUrls);
+    };
+    
+    fetchSectionImages();
+  }, []);
 
   const handleSettingsPress = () => {
     router.push('/screens/settings');
@@ -228,6 +271,10 @@ export default function ExploreScreen() {
 
   const handleSeeAllArticles = () => {
     router.push('/screens/featuredArticles');
+  };
+
+  const handleTakeQuiz = (quiz: any) => {
+    router.push(`/screens/quiz?quizId=${quiz.id}`);
   };
 
   const renderCategory = ({ item }: { item: any }) => (
@@ -266,7 +313,16 @@ export default function ExploreScreen() {
           }
         ]}
       >
-        <Text style={styles.articleImage}>{item.image}</Text>
+        {sectionImages[item.id] ? (
+          <Image 
+            source={{ uri: sectionImages[item.id] }} 
+            style={styles.articleImageReal}
+            resizeMode="cover"
+            onError={(error) => console.log(`Failed to load image for article ${item.id}:`, error)}
+          />
+        ) : (
+          <Text style={styles.articleImage}>{item.image}</Text>
+        )}
         <View style={styles.articleContent}>
           <Text style={styles.articleTitle}>{item.title}</Text>
           <Text style={styles.articleSource}>{item.source}</Text>
@@ -287,7 +343,16 @@ export default function ExploreScreen() {
     if (item.id === 1) {
       return (
         <TouchableOpacity style={styles.specialSectionCard} onPress={handlePoisonousDangerousPress}>
-          <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          {sectionImages[item.title] ? (
+            <Image 
+              source={{ uri: sectionImages[item.title] }} 
+              style={styles.specialSectionImage}
+              resizeMode="cover"
+              onError={(error) => console.log(`Failed to load image for ${item.title}:`, error)}
+            />
+          ) : (
+            <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          )}
           <Text style={styles.specialSectionTitle}>{item.title}</Text>
           
           {/* Category Tags */}
@@ -328,7 +393,16 @@ export default function ExploreScreen() {
     if (item.id === 2) {
       return (
         <TouchableOpacity style={styles.specialSectionCard} onPress={handleMedicinalPlantsPress}>
-          <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          {sectionImages[item.title] ? (
+            <Image 
+              source={{ uri: sectionImages[item.title] }} 
+              style={styles.specialSectionImage}
+              resizeMode="cover"
+              onError={(error) => console.log(`Failed to load image for ${item.title}:`, error)}
+            />
+          ) : (
+            <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          )}
           <Text style={styles.specialSectionTitle}>{item.title}</Text>
           <View style={styles.itemsContainer}>
             {item.items.slice(0, 3).map((itemName: string, index: number) => (
@@ -346,7 +420,16 @@ export default function ExploreScreen() {
     if (item.id === 3) {
       return (
         <TouchableOpacity style={styles.specialSectionCard} onPress={handleEdibleMushroomsPress}>
-          <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          {sectionImages[item.title] ? (
+            <Image 
+              source={{ uri: sectionImages[item.title] }} 
+              style={styles.specialSectionImage}
+              resizeMode="cover"
+              onError={(error) => console.log(`Failed to load image for ${item.title}:`, error)}
+            />
+          ) : (
+            <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          )}
           <Text style={styles.specialSectionTitle}>{item.title}</Text>
           <View style={styles.itemsContainer}>
             {item.items.slice(0, 3).map((itemName: string, index: number) => (
@@ -364,7 +447,16 @@ export default function ExploreScreen() {
     if (item.id === 4) {
       return (
         <TouchableOpacity style={styles.specialSectionCard} onPress={handleEndangeredSpeciesPress}>
-          <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          {sectionImages[item.title] ? (
+            <Image 
+              source={{ uri: sectionImages[item.title] }} 
+              style={styles.specialSectionImage}
+              resizeMode="cover"
+              onError={(error) => console.log(`Failed to load image for ${item.title}:`, error)}
+            />
+          ) : (
+            <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+          )}
           <Text style={styles.specialSectionTitle}>{item.title}</Text>
           <View style={styles.itemsContainer}>
             {item.items.slice(0, 3).map((itemName: string, index: number) => (
@@ -381,7 +473,16 @@ export default function ExploreScreen() {
     // Default rendering for other special sections (if any)
     return (
       <TouchableOpacity style={styles.specialSectionCard}>
-        <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+        {sectionImages[item.title] ? (
+          <Image 
+            source={{ uri: sectionImages[item.title] }} 
+            style={styles.specialSectionImage}
+            resizeMode="cover"
+            onError={(error) => console.log(`Failed to load image for ${item.title}:`, error)}
+          />
+        ) : (
+          <Text style={styles.specialSectionIcon}>{item.icon}</Text>
+        )}
         <Text style={styles.specialSectionTitle}>{item.title}</Text>
         <View style={styles.itemsContainer}>
           {item.items.slice(0, 3).map((itemName: string, index: number) => (
@@ -396,9 +497,13 @@ export default function ExploreScreen() {
   };
 
   const renderQuiz = ({ item }: { item: any }) => (
-    <TouchableOpacity style={styles.quizCard}>
+    <TouchableOpacity style={styles.quizCard} onPress={() => handleTakeQuiz(item)}>
       <Text style={styles.quizQuestion}>{item.question}</Text>
-      <TouchableOpacity style={styles.takeQuizButton}>
+      <Text style={styles.quizDescription}>{item.description}</Text>
+      <View style={styles.quizTypeBadge}>
+        <Text style={styles.quizTypeText}>{item.type}</Text>
+      </View>
+      <TouchableOpacity style={styles.takeQuizButton} onPress={() => handleTakeQuiz(item)}>
         <Text style={styles.takeQuizText}>Take Quiz</Text>
       </TouchableOpacity>
     </TouchableOpacity>
@@ -561,6 +666,14 @@ export default function ExploreScreen() {
           </TouchableOpacity>
         </View>
       </View>
+      
+      {/* Floating Action Button for Notes */}
+      <TouchableOpacity 
+        style={styles.notesFab} 
+        onPress={() => router.push('/screens/notes')}
+      >
+        <Text style={styles.notesFabText}>📝</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -706,6 +819,12 @@ const styles = StyleSheet.create({
     padding: 15,
     backgroundColor: '#FFD54F', // Golden yellow
   },
+  articleImageReal: {
+    width: '100%',
+    height: 120,
+    borderRadius: 10,
+    marginBottom: 15,
+  },
   articleContent: {
     flex: 1,
     padding: 15,
@@ -762,6 +881,12 @@ const styles = StyleSheet.create({
     fontSize: 28,
     marginBottom: 10,
     color: '#333333', // Deep charcoal
+  },
+  specialSectionImage: {
+    width: '100%',
+    height: 100,
+    borderRadius: 10,
+    marginBottom: 10,
   },
   specialSectionTitle: {
     fontSize: 16,
@@ -876,7 +1001,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1B5E20', // Darker green
     fontWeight: '500',
+    marginBottom: 10,
+  },
+  quizDescription: {
+    fontSize: 14,
+    color: '#5D4037',
     marginBottom: 15,
+    lineHeight: 20,
+  },
+  quizTypeBadge: {
+    backgroundColor: '#1B5E20',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    marginBottom: 15,
+  },
+  quizTypeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
   takeQuizButton: {
     backgroundColor: '#1B5E20', // Darker green
@@ -957,5 +1101,28 @@ const styles = StyleSheet.create({
     color: '#333333', // Deep charcoal
     textAlign: 'center',
     fontWeight: '500',
+  },
+  notesFab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    backgroundColor: '#FFB74D', // Fresh orange
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  notesFabText: {
+    fontSize: 24,
+    color: '#1B5E20', // Darker green
   },
 });

@@ -1,12 +1,45 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { fetchUnsplashImage } from '../services/unsplashService';
+
+interface EdibleMushroom {
+  name: string;
+  description: string;
+  details: string;
+  serial: string;
+}
 
 const EdibleMushroomsScreen = () => {
   const router = useRouter();
-
+  const [mushroomImages, setMushroomImages] = useState<Record<string, string>>({});
+  
+  // Fetch images for edible mushrooms
+  useEffect(() => {
+    const fetchMushroomImages = async () => {
+      const imageUrls: Record<string, string> = {};
+      
+      for (const mushroom of edibleMushrooms) {
+        try {
+          // Extract the scientific name for better search results
+          const searchTerm = mushroom.name.split(' (')[0];
+          const imageUrl = await fetchUnsplashImage(searchTerm);
+          if (imageUrl) {
+            imageUrls[mushroom.name] = imageUrl;
+          }
+        } catch (error) {
+          console.error(`Error fetching image for ${mushroom.name}:`, error);
+        }
+      }
+      
+      setMushroomImages(imageUrls);
+    };
+    
+    fetchMushroomImages();
+  }, []);
+  
   // Data structure for Edible Mushrooms
-  const edibleMushrooms = [
+  const edibleMushrooms: EdibleMushroom[] = [
     {
       name: 'Button Mushroom (Agaricus bisporus)',
       description: 'Commonly eaten worldwide, mild flavor.',
@@ -39,16 +72,25 @@ const EdibleMushroomsScreen = () => {
     }
   ];
 
-  const renderMushroom = ({ item }: { item: any }) => (
+  const renderMushroom = ({ item }: { item: EdibleMushroom }) => (
     <View style={styles.itemContainer}>
       {/* Serial Number */}
       <Text style={styles.serialNumber}>{item.serial}</Text>
       
-      {/* Placeholder Image */}
+      {/* Image */}
       <View style={styles.imageContainer}>
-        <View style={styles.placeholderImage}>
-          <Text style={styles.placeholderIcon}>🍄</Text>
-        </View>
+        {mushroomImages[item.name] ? (
+          <Image 
+            source={{ uri: mushroomImages[item.name] }} 
+            style={styles.itemImage}
+            resizeMode="cover"
+            onError={(error: any) => console.log(`Failed to load image for ${item.name}:`, error)}
+          />
+        ) : (
+          <View style={styles.placeholderImage}>
+            <Text style={styles.placeholderIcon}>🍄</Text>
+          </View>
+        )}
       </View>
       
       {/* Content */}
@@ -189,6 +231,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 10,
   },
   placeholderIcon: {
     fontSize: 24,

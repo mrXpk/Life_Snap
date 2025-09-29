@@ -1,12 +1,45 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { fetchUnsplashImage } from '../services/unsplashService';
+
+interface MedicinalPlant {
+  name: string;
+  benefit: string;
+  description: string;
+  serial: string;
+}
 
 const MedicinalPlantsScreen = () => {
   const router = useRouter();
-
+  const [plantImages, setPlantImages] = useState<Record<string, string>>({});
+  
+  // Fetch images for medicinal plants
+  useEffect(() => {
+    const fetchPlantImages = async () => {
+      const imageUrls: Record<string, string> = {};
+      
+      for (const plant of medicinalPlants) {
+        try {
+          // Extract the scientific name for better search results
+          const searchTerm = plant.name.split(' (')[0];
+          const imageUrl = await fetchUnsplashImage(searchTerm);
+          if (imageUrl) {
+            imageUrls[plant.name] = imageUrl;
+          }
+        } catch (error) {
+          console.error(`Error fetching image for ${plant.name}:`, error);
+        }
+      }
+      
+      setPlantImages(imageUrls);
+    };
+    
+    fetchPlantImages();
+  }, []);
+  
   // Data structure for Medicinal Plants
-  const medicinalPlants = [
+  const medicinalPlants: MedicinalPlant[] = [
     {
       name: 'Neem (Azadirachta indica)',
       benefit: 'Antibacterial, antifungal, used in traditional medicine.',
@@ -39,16 +72,25 @@ const MedicinalPlantsScreen = () => {
     }
   ];
 
-  const renderPlant = ({ item, index }: { item: any; index: number }) => (
+  const renderPlant = ({ item, index }: { item: MedicinalPlant; index: number }) => (
     <View style={styles.itemContainer}>
       {/* Serial Number */}
       <Text style={styles.serialNumber}>{item.serial}</Text>
       
-      {/* Placeholder Image */}
+      {/* Image */}
       <View style={styles.imageContainer}>
-        <View style={styles.placeholderImage}>
-          <Text style={styles.placeholderIcon}>🌿</Text>
-        </View>
+        {plantImages[item.name] ? (
+          <Image 
+            source={{ uri: plantImages[item.name] }} 
+            style={styles.itemImage}
+            resizeMode="cover"
+            onError={(error: any) => console.log(`Failed to load image for ${item.name}:`, error)}
+          />
+        ) : (
+          <View style={styles.placeholderImage}>
+            <Text style={styles.placeholderIcon}>🌿</Text>
+          </View>
+        )}
       </View>
       
       {/* Content */}
@@ -189,6 +231,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 10,
   },
   placeholderIcon: {
     fontSize: 24,

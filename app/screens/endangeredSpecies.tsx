@@ -1,12 +1,45 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { fetchUnsplashImage } from '../services/unsplashService';
+
+interface EndangeredSpecies {
+  name: string;
+  threat: string;
+  details: string;
+  serial: string;
+}
 
 const EndangeredSpeciesScreen = () => {
   const router = useRouter();
-
+  const [speciesImages, setSpeciesImages] = useState<Record<string, string>>({});
+  
+  // Fetch images for endangered species
+  useEffect(() => {
+    const fetchSpeciesImages = async () => {
+      const imageUrls: Record<string, string> = {};
+      
+      for (const species of endangeredSpecies) {
+        try {
+          // Extract the scientific name for better search results
+          const searchTerm = species.name.split(' (')[0];
+          const imageUrl = await fetchUnsplashImage(searchTerm);
+          if (imageUrl) {
+            imageUrls[species.name] = imageUrl;
+          }
+        } catch (error) {
+          console.error(`Error fetching image for ${species.name}:`, error);
+        }
+      }
+      
+      setSpeciesImages(imageUrls);
+    };
+    
+    fetchSpeciesImages();
+  }, []);
+  
   // Data structure for Endangered Species
-  const endangeredSpecies = [
+  const endangeredSpecies: EndangeredSpecies[] = [
     {
       name: 'Giant Panda (Ailuropoda melanoleuca)',
       threat: 'Icon of conservation efforts.',
@@ -39,16 +72,25 @@ const EndangeredSpeciesScreen = () => {
     }
   ];
 
-  const renderSpecies = ({ item }: { item: any }) => (
+  const renderSpecies = ({ item }: { item: EndangeredSpecies }) => (
     <View style={styles.itemContainer}>
       {/* Serial Number */}
       <Text style={styles.serialNumber}>{item.serial}</Text>
       
-      {/* Placeholder Image */}
+      {/* Image */}
       <View style={styles.imageContainer}>
-        <View style={styles.placeholderImage}>
-          <Text style={styles.placeholderIcon}>🐼</Text>
-        </View>
+        {speciesImages[item.name] ? (
+          <Image 
+            source={{ uri: speciesImages[item.name] }} 
+            style={styles.itemImage}
+            resizeMode="cover"
+            onError={(error: any) => console.log(`Failed to load image for ${item.name}:`, error)}
+          />
+        ) : (
+          <View style={styles.placeholderImage}>
+            <Text style={styles.placeholderIcon}>🐼</Text>
+          </View>
+        )}
       </View>
       
       {/* Content */}
@@ -196,6 +238,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 10,
   },
   placeholderIcon: {
     fontSize: 24,

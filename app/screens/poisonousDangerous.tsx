@@ -1,12 +1,74 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { fetchUnsplashImage } from '../services/unsplashService';
+
+interface DangerousItem {
+  name: string;
+  danger: string;
+  serial: string;
+}
+
+interface DangerousCategory {
+  id: string;
+  category: string;
+  icon: string;
+  color: string;
+  items: DangerousItem[];
+}
+
+interface DangerousItem {
+  name: string;
+  danger: string;
+  serial: string;
+}
+
+interface DangerousCategory {
+  id: string;
+  category: string;
+  icon: string;
+  color: string;
+  items: DangerousItem[];
+}
 
 const PoisonousDangerousScreen = () => {
   const router = useRouter();
-
+  const [itemImages, setItemImages] = useState<Record<string, string>>({});
+  
+  // Fetch images for dangerous items
+  useEffect(() => {
+    const fetchItemImages = async () => {
+      const imageUrls: Record<string, string> = {};
+      
+      // Flatten all items to fetch images for each
+      const allItems: {name: string, danger: string, serial: string, category: string}[] = dangerousItems.flatMap(category => 
+        category.items.map(item => ({
+          ...item,
+          category: category.category
+        }))
+      );
+      
+      for (const item of allItems) {
+        try {
+          // Extract the scientific name for better search results
+          const searchTerm = item.name.split(' (')[0];
+          const imageUrl = await fetchUnsplashImage(searchTerm);
+          if (imageUrl) {
+            imageUrls[item.name] = imageUrl;
+          }
+        } catch (error) {
+          console.error(`Error fetching image for ${item.name}:`, error);
+        }
+      }
+      
+      setItemImages(imageUrls);
+    };
+    
+    fetchItemImages();
+  }, []);
+  
   // Data structure for the Poisonous & Dangerous collection
-  const dangerousItems = [
+  const dangerousItems: DangerousCategory[] = [
     {
       id: 'plants',
       category: 'Poisonous Plants',
@@ -93,7 +155,7 @@ const PoisonousDangerousScreen = () => {
     }
   ];
 
-  const renderCategory = ({ item }: { item: any }) => (
+  const renderCategory = ({ item }: { item: DangerousCategory }) => (
     <View style={[styles.categoryContainer, { borderLeftColor: item.color }]}>
       <View style={styles.categoryHeader}>
         <Text style={styles.categoryIcon}>{item.icon}</Text>
@@ -101,18 +163,27 @@ const PoisonousDangerousScreen = () => {
       </View>
       
       <View style={styles.itemsContainer}>
-        {item.items.map((dangerItem: any, index: number) => (
+        {item.items.map((dangerItem: DangerousItem, index: number) => (
           <View key={index} style={styles.itemContainer}>
             {/* Serial Number */}
             <Text style={styles.serialNumber}>{dangerItem.serial}</Text>
             
-            {/* Placeholder Image */}
+            {/* Image */}
             <View style={styles.imageContainer}>
-              <View style={styles.placeholderImage}>
-                <Text style={styles.placeholderIcon}>
-                  {item.id === 'plants' ? '🌿' : item.id === 'animals' ? '🐾' : '🍄'}
-                </Text>
-              </View>
+              {itemImages[dangerItem.name] ? (
+                <Image 
+                  source={{ uri: itemImages[dangerItem.name] }} 
+                  style={styles.itemImage}
+                  resizeMode="cover"
+                  onError={(error: any) => console.log(`Failed to load image for ${dangerItem.name}:`, error)}
+                />
+              ) : (
+                <View style={styles.placeholderImage}>
+                  <Text style={styles.placeholderIcon}>
+                    {item.id === 'plants' ? '🌿' : item.id === 'animals' ? '🐾' : '🍄'}
+                  </Text>
+                </View>
+              )}
             </View>
             
             {/* Content */}
@@ -280,6 +351,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 10,
   },
   placeholderIcon: {
     fontSize: 24,

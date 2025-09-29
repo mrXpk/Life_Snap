@@ -1,13 +1,13 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 
 export default function SettingsScreen() {
-  const [notifications, setNotifications] = useState(true);
+  const router = useRouter();
   const [location, setLocation] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [autoSave, setAutoSave] = useState(true);
 
-  const toggleNotification = () => setNotifications(!notifications);
   const toggleLocation = () => setLocation(!location);
   const toggleDarkMode = () => setDarkMode(!darkMode);
   const toggleAutoSave = () => setAutoSave(!autoSave);
@@ -51,20 +51,13 @@ export default function SettingsScreen() {
       {/* Notifications Section */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Notifications</Text>
-        <View style={styles.settingItem}>
-          <Text style={styles.settingText}>Push Notifications</Text>
-          <Switch
-            trackColor={{ false: '#E0E0E0', true: '#FFB74D' }}
-            thumbColor={notifications ? '#FFD54F' : '#F5F5F5'}
-            ios_backgroundColor="#3e3e3e"
-            onValueChange={toggleNotification}
-            value={notifications}
-          />
-        </View>
-        <View style={styles.settingItem}>
-          <Text style={styles.settingText}>Daily Reminder</Text>
-          <Text style={styles.settingValue}>9:00 PM</Text>
-        </View>
+        <TouchableOpacity 
+          style={styles.settingItem}
+          onPress={() => router.push('/screens/notifications')}
+        >
+          <Text style={styles.settingText}>Notification Settings</Text>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
         <View style={styles.settingItem}>
           <Text style={styles.settingText}>Discovery Alerts</Text>
           <Switch

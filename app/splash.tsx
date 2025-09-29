@@ -6,12 +6,8 @@ export default function SplashScreen() {
   const router = useRouter();
 
   useEffect(() => {
-    // Navigate to home screen after 3 seconds
-    const timer = setTimeout(() => {
-      router.replace('/(tabs)');
-    }, 3000);
-
-    return () => clearTimeout(timer);
+    // Navigate to welcome screen immediately
+    router.replace('/screens/welcome');
   }, [router]);
 
   return (

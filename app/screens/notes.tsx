@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 interface Note {
@@ -6,9 +7,13 @@ interface Note {
   title: string;
   content: string;
   date: string;
+  organism?: string; // Optional field to link notes to specific organisms
 }
 
 export default function NotesScreen() {
+  const params = useLocalSearchParams();
+  const organismParam = params.organism as string || '';
+  
   const [notes, setNotes] = useState<Note[]>([
     {
       id: '1',
@@ -33,6 +38,31 @@ export default function NotesScreen() {
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [newNote, setNewNote] = useState({ title: '', content: '' });
   const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [organismName, setOrganismName] = useState<string>('');
+
+  // When the screen loads with an organism parameter, auto-open the note creation modal
+  useEffect(() => {
+    if (organismParam) {
+      setOrganismName(organismParam);
+      setNewNote({ 
+        title: `Notes on ${organismParam}`, 
+        content: `Observations about ${organismParam}:\n\n` 
+      });
+      setEditingNote(null);
+      setShowNoteModal(true);
+    }
+  }, [organismParam]);
+
+  // Function to create a note with organism context
+  const createNoteForOrganism = (organism: string) => {
+    setOrganismName(organism);
+    setNewNote({ 
+      title: `Notes on ${organism}`, 
+      content: `Observations about ${organism}:\n\n` 
+    });
+    setEditingNote(null);
+    setShowNoteModal(true);
+  };
 
   const handleAddNote = () => {
     if (newNote.title.trim() && newNote.content.trim()) {
@@ -41,16 +71,19 @@ export default function NotesScreen() {
         title: newNote.title,
         content: newNote.content,
         date: new Date().toISOString().split('T')[0],
+        organism: organismName || undefined
       };
       setNotes([note, ...notes]);
       setNewNote({ title: '', content: '' });
+      setOrganismName('');
       setShowNoteModal(false);
     }
   };
 
-  const handleEditNote = (note: { id: string; title: string; content: string; date: string; }) => {
+  const handleEditNote = (note: Note) => {
     setEditingNote(note);
     setNewNote({ title: note.title, content: note.content });
+    setOrganismName(note.organism || '');
     setShowNoteModal(true);
   };
 
@@ -58,11 +91,12 @@ export default function NotesScreen() {
     if (newNote.title.trim() && newNote.content.trim()) {
       const updatedNotes = notes.map(note => 
         editingNote && note.id === editingNote.id 
-          ? { ...note, title: newNote.title, content: newNote.content } 
+          ? { ...note, title: newNote.title, content: newNote.content, organism: organismName || undefined } 
           : note
       );
       setNotes(updatedNotes);
       setNewNote({ title: '', content: '' });
+      setOrganismName('');
       setEditingNote(null);
       setShowNoteModal(false);
     }
@@ -72,12 +106,17 @@ export default function NotesScreen() {
     setNotes(notes.filter(note => note.id !== id));
   };
 
-  const renderNote = ({ item }: { item: any }) => (
+  const renderNote = ({ item }: { item: Note }) => (
     <View style={styles.noteCard}>
       <View style={styles.noteHeader}>
         <Text style={styles.noteTitle}>{item.title}</Text>
         <Text style={styles.noteDate}>{item.date}</Text>
       </View>
+      {item.organism && (
+        <View style={styles.organismTag}>
+          <Text style={styles.organismTagText}>About: {item.organism}</Text>
+        </View>
+      )}
       <Text style={styles.noteContent}>{item.content}</Text>
       <View style={styles.noteActions}>
         <TouchableOpacity 
@@ -119,6 +158,7 @@ export default function NotesScreen() {
         onPress={() => {
           setEditingNote(null);
           setNewNote({ title: '', content: '' });
+          setOrganismName('');
           setShowNoteModal(true);
         }}
       >
@@ -146,6 +186,12 @@ export default function NotesScreen() {
               onChangeText={(text) => setNewNote({ ...newNote, title: text })}
             />
             
+            {organismName ? (
+              <View style={styles.organismInfo}>
+                <Text style={styles.organismInfoText}>Creating note about: {organismName}</Text>
+              </View>
+            ) : null}
+            
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Note content"
@@ -163,6 +209,7 @@ export default function NotesScreen() {
                   setShowNoteModal(false);
                   setEditingNote(null);
                   setNewNote({ title: '', content: '' });
+                  setOrganismName('');
                 }}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -237,6 +284,19 @@ const styles = StyleSheet.create({
   noteDate: {
     fontSize: 12,
     color: '#757575', // Neutral gray
+  },
+  organismTag: {
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginBottom: 10,
+  },
+  organismTagText: {
+    fontSize: 12,
+    color: '#2E7D32',
+    fontWeight: '600',
   },
   noteContent: {
     fontSize: 14,
@@ -324,6 +384,17 @@ const styles = StyleSheet.create({
   textArea: {
     height: 120,
     textAlignVertical: 'top',
+  },
+  organismInfo: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 15,
+  },
+  organismInfoText: {
+    color: '#2E7D32',
+    fontSize: 14,
+    fontWeight: '600',
   },
   modalButtons: {
     flexDirection: 'row',
